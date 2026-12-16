@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rutas por el campus</title>
+<style>
+:root{color-scheme:light;--ink:#172e3c;--soft:#516571;--action:#00684f;--line:#cbd9d5}
+*{box-sizing:border-box}
+body{margin:0;background:#f0f5f2;color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:1120px;margin:auto;padding:30px clamp(16px,4vw,48px)}
+h1{font-size:clamp(2rem,5vw,3.8rem);letter-spacing:-.05em;line-height:1;margin:0 0 12px}
+h2{font-size:1.15rem;margin:0 0 14px}
+p{margin:0 0 20px}
+.subtitle,.legend{color:var(--soft)}
+.layout{display:grid;grid-template-columns:280px 1fr;gap:18px}
+.panel{padding:20px;background:#fff;border:1px solid var(--line);border-radius:16px;min-width:0}
+form{display:grid;gap:12px}
+label:not(.check){display:grid;gap:4px;font-weight:650;font-size:.93rem}
+select,button{font:inherit;padding:9px 10px;border-radius:8px}
+select{max-width:100%;border:1px solid #819792;background:white;color:var(--ink)}
+button{cursor:pointer;border:0;background:var(--action);color:white;font-weight:700}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #0077b6;outline-offset:3px}
+.check{display:flex;align-items:center;gap:8px}
+.result{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:8px}
+#time{font-size:1.8rem;font-weight:800;color:var(--action)}
+#route{font-weight:650}
+svg{display:block;width:100%;height:auto;background:#f5f8f6;border-radius:10px}
+.legend{display:flex;flex-wrap:wrap;gap:10px 20px;margin-top:12px;font-size:.87rem}
+.key{display:inline-block;width:25px;border-top:4px solid;vertical-align:middle;margin-right:6px}
+.best{color:var(--action)}.stairs{color:#617681;border-top-style:dashed}.closed{color:#a93536}
+.examples{margin-top:16px;display:flex;gap:8px;flex-wrap:wrap}
+.examples button{color:var(--action);background:#e8f4ee;font-size:.88rem}
+@media(max-width:700px){.layout{grid-template-columns:1fr}}
+</style>
+</head>
+<body><main>
+<h1>Rutas por el campus</h1>
+<p class="subtitle">Mapa ficticio · Dijkstra en Python</p>
+<div class="layout">
+<section class="panel">
+<h2>Configura el recorrido</h2>
+<form id="search">
+<label>Origen<select id="origin"></select></label>
+<label>Destino<select id="destination"></select></label>
+<label class="check"><input type="checkbox" id="stairs"> Evitar escaleras</label>
+<label>Tramo cerrado<select id="closure"></select></label>
+<button>Calcular ruta</button>
+</form>
+</section>
+<section class="panel">
+<div class="result" role="status"><span id="time"></span><span id="route"></span></div>
+<svg id="map" viewBox="0 0 600 325" role="img" aria-label="Mapa de tramos y ruta calculada"></svg>
+<div class="legend">
+<span><i class="key best"></i>Ruta elegida</span>
+<span><i class="key stairs"></i>Escaleras</span>
+<span><i class="key closed"></i>Tramo excluido</span>
+</div>
+<div class="examples" aria-label="Ejemplos de la exposición">
+<button type="button" data-example="normal">Ruta normal</button>
+<button type="button" data-example="stairs">Sin escaleras</button>
+<button type="button" data-example="closed">Simular cierre</button>
+</div>
+</section>
+</div>
+</main>
+<script>
+const labels = {Cafeteria:"Cafetería"};
+const label = place => labels[place] || place;
+const coords = {Entrada:[65,160],Patio:[230,160],Cafeteria:[335,60],Pasillo:[300,260],Biblioteca:[515,160]};
+const origin = document.querySelector("#origin"), destination = document.querySelector("#destination");
+const stairs = document.querySelector("#stairs"), closure = document.querySelector("#closure");
+const map = document.querySelector("#map"), time = document.querySelector("#time"), route = document.querySelector("#route");
+const form = document.querySelector("#search");
+let trips, request;
+
+function draw(path) {
+  map.replaceChildren();
+  const element = (type, attrs, value) => {
+    const item = document.createElementNS("http://www.w3.org/2000/svg",type);
+    for (const [key,val] of Object.entries(attrs)) item.setAttribute(key,val);
+    if (value !== undefined) item.textContent = value;
+    map.append(item);
+  };
+  trips.forEach(([a,b,minutes,steps], index) => {
+    const [x1,y1] = coords[a], [x2,y2] = coords[b];
+    const excluded = closure.value === String(index) || (steps && stairs.checked);
+    const chosen = path.some((from,i) => (from===a && path[i+1]===b) || (from===b && path[i+1]===a));
+    const stroke = excluded ? "#a93536" : chosen ? "#00684f" : "#617681";
+    const attrs = {x1,y1,x2,y2,stroke,"stroke-width":chosen ? 6 : 3,"stroke-linecap":"round"};
+    if (steps || excluded) attrs["stroke-dasharray"] = "9 7";
+    element("line",attrs);
+    const x = (x1+x2)/2, y = (y1+y2)/2-11;
+    element("rect",{x:x-22,y:y-14,width:44,height:21,rx:5,fill:"#f5f8f6"});
+    element("text",{x,y,"text-anchor":"middle",fill:stroke,"font-size":15,"font-weight":700},minutes+" min");
+  });
+  for (const [point,[cx,cy]] of Object.entries(coords)) {
+    const fill = path.includes(point) ? "#00684f" : "#294653";
+    element("circle",{cx,cy,r:8,fill});
+    element("text",{x:cx,y:cy+27,"text-anchor":"middle",fill:"#172e3c","font-size":18,"font-weight":700},label(point));
+  }
+}
+
+async function calculate() {
+  request?.abort();
+  request = new AbortController();
+  const params = new URLSearchParams({origin:origin.value,destination:destination.value,
+    stairs:stairs.checked ? "1" : "0",closure:closure.value});
+  try {
+    const response = await fetch("/route?"+params,{signal:request.signal});
+    if (!response.ok) throw new Error("Error de cálculo");
+    const {path,minutes} = await response.json();
+    time.textContent = minutes === null ? "" : minutes+" min";
+    route.textContent = path.length ? path.map(label).join(" → ") : "No hay ninguna ruta con estas condiciones.";
+    draw(path);
+  } catch (error) {
+    if (error.name === "AbortError") return;
+    time.textContent = "";
+    route.textContent = "Se perdió la conexión con Python. Comprueba que sigue abierto.";
+  }
+}
+
+async function start() {
+  try {
+    const response = await fetch("/map");
+    if (!response.ok) throw new Error("Error de carga");
+    const data = await response.json();
+    trips = data.trips;
+    for (const place of data.places) {
+      origin.add(new Option(label(place),place));
+      destination.add(new Option(label(place),place));
+    }
+    closure.add(new Option("Ninguno",""));
+    trips.forEach(([a,b],i) => closure.add(new Option(label(a)+" – "+label(b),String(i))));
+    document.querySelectorAll("[data-example]").forEach(button => button.addEventListener("click",() => {
+      origin.value="Entrada";
+      destination.value="Biblioteca";
+      stairs.checked=button.dataset.example!=="normal";
+      closure.value=button.dataset.example==="closed" ?
+        String(trips.findIndex(([a,b]) => a==="Pasillo" && b==="Biblioteca")) : "";
+      calculate();
+    }));
+    form.addEventListener("submit",event => {event.preventDefault(); calculate();});
+    document.querySelector('[data-example="normal"]').click();
+  } catch {
+    route.textContent = "Abre esta demo ejecutando demo_campus.py para conectar con Python.";
+  }
+}
+start();
+</script>
+</body></html>
