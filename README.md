@@ -2,7 +2,7 @@
 
 Práctica de Estructuras de Datos y Algoritmos II. El programa calcula el trayecto con menor tiempo total en un campus ficticio y permite evitar escaleras o simular el cierre de un tramo.
 
-## Demo visual para clase
+## Demo visual 
 
 Abre la carpeta descomprimida en VS Code, abre `demo_campus.py` y pulsa **Run Python File**. También puedes ejecutarlo con `python3 demo_campus.py` desde esa carpeta. Se abrirá el navegador con el mapa. Si no se abre automáticamente, usa la dirección que aparece en la terminal. Deja Python abierto durante la demo.
 
@@ -36,7 +36,3 @@ Requiere Python 3. Abre una terminal en la carpeta del proyecto. Si tu equipo us
 La red se guarda como lista de adyacencia. Se filtran los tramos antes de ejecutar Dijkstra. El algoritmo busca la menor distancia provisional recorriendo los nodos pendientes y guarda el predecesor de cada mejora para reconstruir el camino final. El coste total es O(V² + E) en el peor caso y el espacio es O(V + E), donde V es el número de lugares y E es el número de tramos del mapa.
 
 La memoria desarrolla la justificación, el análisis de eficiencia y las pruebas.
-
-## Publicar en GitHub
-
-Crea un repositorio en tu cuenta, sube los archivos de la carpeta a la raíz, y confirma los cambios. Entrega al profesor el enlace al repositorio, el ZIP y la memoria en PDF. Si el repositorio es privado, dale acceso al profesor.
