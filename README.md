@@ -2,7 +2,7 @@
 
 Práctica de Estructuras de Datos y Algoritmos II. El programa calcula el trayecto con menor tiempo total en un campus ficticio y permite evitar escaleras o simular el cierre de un tramo.
 
-## Demo visual para clase
+## Demo visual 
 
 Abre la carpeta descomprimida en VS Code, abre `demo_campus.py` y pulsa **Run Python File**. También puedes ejecutarlo con `python3 demo_campus.py` desde esa carpeta. Se abrirá el navegador con el mapa. Si no se abre automáticamente, usa la dirección que aparece en la terminal. Deja Python abierto durante la demo.
 
